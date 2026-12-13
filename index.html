@@ -102,7 +102,7 @@ const auth=firebase.auth(), db=firebase.database(), storage=firebase.storage();
 const $=id=>document.getElementById(id);
 let editingGameKey=null;
 const FIRESTORE_PROJECT_ID="block-blast-control";
-const FIRESTORE_API_KEY="AIzaSyAGNYlTFewQBT6EirjLIZGOdMoM0mbji7";
+const FIRESTORE_API_KEY="AIzaSyAGNYlTFewQBT6EirjLIZGOdMoM0mbji7c";
 const ADS_DOC_URL="https://firestore.googleapis.com/v1/projects/"+FIRESTORE_PROJECT_ID+"/databases/(default)/documents/content/ads";
 function fromFirestoreValue(v){
  if(!v||typeof v!=="object")return null;
@@ -133,6 +133,7 @@ async function loadUnityAdsSettings(){
   $("unityBannerPlacement").value=v.unity_banner_placement||"BP_Banner_Android";
   $("unityTestMode").checked=v.unity_test_mode!==false;
   $("unityMaxRevives").value=String(v.max_revives||3);
+  if(v.banner_html)$("adCode").value=v.banner_html;
   $("saveStatus").textContent="Ads settings loaded from live game config.";
  }catch(e){$("saveStatus").textContent="Unity settings load warning: "+e.message;}
 }
@@ -150,6 +151,7 @@ async function saveUnityAdsSettings(user){
   unity_test_mode:$("unityTestMode").checked,
   max_revives:Number($("unityMaxRevives").value)||3
  };
+ if(network==="adsterra")values.banner_html=$("adCode").value.trim();
  if(network==="unity"&&(!values.unity_game_id||!values.unity_rewarded_placement||!values.unity_interstitial_placement||!values.unity_banner_placement))throw new Error("All Unity IDs are required.");
  const fields={};
  Object.entries(values).forEach(([k,v])=>{
@@ -158,11 +160,14 @@ async function saveUnityAdsSettings(user){
  const params=new URLSearchParams({key:FIRESTORE_API_KEY});
  Object.keys(fields).forEach(k=>params.append("updateMask.fieldPaths",k));
  const token=await user.getIdToken(true);
- const response=await fetch(ADS_DOC_URL+"?"+params.toString(),{
-  method:"PATCH",
-  headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},
-  body:JSON.stringify({fields})
+ const headers={"Content-Type":"application/json","Authorization":"Bearer "+token};
+ let response=await fetch(ADS_DOC_URL+"?"+params.toString(),{
+  method:"PATCH",headers,body:JSON.stringify({fields})
  });
+ if(response.status===404){
+  const createUrl="https://firestore.googleapis.com/v1/projects/"+FIRESTORE_PROJECT_ID+"/databases/(default)/documents/content?documentId=ads&key="+encodeURIComponent(FIRESTORE_API_KEY);
+  response=await fetch(createUrl,{method:"POST",headers,body:JSON.stringify({fields})});
+ }
  if(!response.ok)throw new Error("Firestore save HTTP "+response.status+": "+(await response.text()).slice(0,300));
  return values;
 }
