@@ -41,7 +41,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin:22px}
  <label for="unityRewardedPlacement">Rewarded Placement ID</label><input id="unityRewardedPlacement" value="BP_Rewarded_Android">
  <label for="unityInterstitialPlacement">Interstitial Placement ID</label><input id="unityInterstitialPlacement" value="BP_Interstitial_Android">
  <label for="unityBannerPlacement">Banner Placement ID</label><input id="unityBannerPlacement" value="BP_Banner_Android">
- <div class="row"><div><strong>Unity Test Mode</strong><br><small>Keep ON until test ads are verified. Turn OFF only for live ads.</small></div><label class="switch"><input id="unityTestMode" type="checkbox" checked><span class="slider"></span></label></div>
+ <div class="row"><div><strong>Unity Test Mode</strong><br><small>Keep ON until test ads are verified. Turn OFF only for live ads; restart the app after changing this setting.</small></div><label class="switch"><input id="unityTestMode" type="checkbox" checked><span class="slider"></span></label></div>
  <label for="unityMaxRevives">Maximum revives per run</label><select id="unityMaxRevives"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select>
  <div class="hint">AdMob is kept inactive. Existing Adsterra banner controls remain available above.</div>
 </div>
@@ -211,12 +211,13 @@ auth.onAuthStateChanged(async user=>{
   const snap=await db.ref('ads').once('value'),v=snap.val()||{};
   await loadGames();
   await loadSocialLinks();
-  await loadUnityAdsSettings();
   $('adsEnabled').checked=v.enabled===true;
   $('adProvider').value=v.provider||'none';
   $('adFormat').value=v.format||'banner';
   $('adCode').value=v.code||'';
   $('saveStatus').textContent=snap.exists()?'Current settings loaded.':'No settings saved yet. Ads are OFF by default.';
+  // Firestore is the live game config and must take precedence over the legacy RTDB provider.
+  await loadUnityAdsSettings();
  }catch(e){$('saveStatus').textContent='Could not load settings: '+e.message;}
 });
 $('saveGameBtn').addEventListener('click',async()=>{
