@@ -27,23 +27,20 @@ small,.hint{color:var(--muted);line-height:1.5}.status{padding:10px 12px;border-
 @media(max-width:720px){body{padding:12px}main{margin:12px auto}.unity-toggles{grid-template-columns:1fr}.unity-grid{grid-template-columns:1fr}.unity-wide{grid-column:auto}.card{padding:16px}}
 footer{text-align:center;color:var(--muted);font-size:12px;margin:22px}
 
-/* SK PLAY STUDIO-style icon dashboard: compact section launcher, existing controls unchanged. */
-#dashboard{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:start}
-#dashboard>.dashboard-section{min-width:0;margin:0;border:1px solid var(--line);border-radius:14px;background:linear-gradient(145deg,#192640,#101a2e);overflow:hidden}
-#dashboard>.dashboard-section[open]{grid-column:1/-1}
-.dashboard-section>summary{min-height:90px;padding:12px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;text-align:center;cursor:pointer;list-style:none}
-.dashboard-section>summary::-webkit-details-marker{display:none}
-.dashboard-section .section-icon{font-size:25px;line-height:1}
-.dashboard-section .section-title{font-size:11px;font-weight:800;line-height:1.25;letter-spacing:.02em}
-.dashboard-section .section-hint{font-size:10px;color:var(--muted)}
-.dashboard-section[open]>summary{min-height:48px;flex-direction:row;justify-content:flex-start;padding:10px 13px;text-align:left;border-bottom:1px solid var(--line)}
-.dashboard-section[open]>summary .section-icon{font-size:18px}
-.dashboard-section[open]>summary .section-hint{margin-left:auto}
-.dashboard-section>.card{margin:0;border:0;border-radius:0;box-shadow:none}
-.dashboard-section>.card>.row:first-child{display:none}
-@media(max-width:650px){#dashboard{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.dashboard-section>summary{min-height:82px}}
-@media(max-width:340px){#dashboard{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+/* Compact single-page dashboard: every manager stays visible together. */
+#dashboard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+#dashboard>.card{min-width:0;margin:0;padding:15px;border-radius:14px;box-shadow:none}
+#dashboard>.card h2{font-size:16px;margin-bottom:10px}
+#dashboard>.card label{margin:9px 0 5px;font-size:13px}
+#dashboard>.card input,#dashboard>.card select{padding:10px;font-size:14px}
+#dashboard>.card button{padding:10px 12px;margin-top:10px;font-size:13px}
+#dashboard>.card .status{padding:8px;font-size:12px}
+#dashboard>.card:nth-child(1){grid-column:1/-1}
+#dashboard>.card.policy-manager{grid-column:1/-1}
+.policy-frame{width:100%;height:1050px;border:1px solid var(--line);border-radius:12px;background:#101426}
+@media(max-width:650px){body{padding:10px}main{margin:10px auto}.card{padding:14px}#dashboard{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#dashboard>.card{padding:11px}#dashboard>.card:nth-child(1),#dashboard>.card.policy-manager{grid-column:1/-1}.policy-frame{height:1100px}}
+@media(max-width:360px){#dashboard{grid-template-columns:1fr}#dashboard>.card:nth-child(1),#dashboard>.card.policy-manager{grid-column:auto}}
 </style>
 </head>
 <body>
@@ -112,39 +109,17 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin:22px}
 <div id="gamesStatus" class="status" role="status">Login to manage games.</div>
 <div id="gamesList"></div>
 </div>
+<div class="card policy-manager">
+ <div class="row"><h2>Game Content &amp; Policies</h2><span class="pill">ADMIN</span></div>
+ <p class="hint">Privacy Policy, Terms, About, Contact Us, Open Source Licence, Share with Friends, visibility, social links and promoted apps — existing editor embedded below. Sign in there with the same authorized admin account.</p>
+ <iframe class="policy-frame" src="https://skplaystudio.github.io/block-blast-android/admin/" title="Game Content and Policies Admin" loading="lazy"></iframe>
+ <p class="hint">If the editor does not appear inside this page, <a href="https://skplaystudio.github.io/block-blast-android/admin/" target="_blank" rel="noopener" style="color:var(--gold)">open Game Content &amp; Policies directly</a>.</p>
+</div>
 </section>
 <footer>Block Blast Admin · Separate from SK ESPORTS</footer>
 </main>
 
-<script>
-/* Convert the four existing management cards into compact icon launchers.
-   Original card contents, IDs, Firebase handlers and saved data remain untouched. */
-(function(){
- const dashboard=document.getElementById('dashboard');
- if(!dashboard)return;
- const configs=[
-  {icon:'📢',hint:'Ads & placements'},
-  {icon:'🔗',hint:'Website social links'},
-  {icon:'📦',hint:'Upload a game ZIP'},
-  {icon:'🎮',hint:'Manage game catalog'}
- ];
- Array.from(dashboard.children).filter(el=>el.classList&&el.classList.contains('card')).forEach((card,index)=>{
-  const heading=card.querySelector('h2');
-  const title=heading?heading.textContent.trim():('MANAGER '+(index+1));
-  const cfg=configs[index]||{icon:'⚙️',hint:'Manage settings'};
-  const details=document.createElement('details');
-  details.className='dashboard-section';
-  const summary=document.createElement('summary');
-  const icon=document.createElement('span');icon.className='section-icon';icon.textContent=cfg.icon;
-  const name=document.createElement('span');name.className='section-title';name.textContent=title;
-  const hint=document.createElement('span');hint.className='section-hint';hint.textContent=cfg.hint;
-  summary.append(icon,name,hint);
-  details.appendChild(summary);
-  card.parentNode.insertBefore(details,card);
-  details.appendChild(card);
- });
-})();
-</script>
+
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
