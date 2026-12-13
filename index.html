@@ -30,7 +30,21 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin:22px}
 <div class="card">
 <div class="row"><h2>Ads Control</h2><span class="pill">ADMIN</span></div>
 <div class="row"><div><strong>Ads status</strong><br><small>When OFF, the game should not request or show ads.</small></div><label class="switch"><input id="adsEnabled" type="checkbox"><span class="slider"></span></label></div>
-<label for="adProvider">Ad network</label><select id="adProvider"><option value="none">Not selected yet</option><option value="adsterra">Adsterra</option><option value="adsense">Google AdSense</option><option value="other">Other network</option></select>
+<label for="adProvider">Ad network</label><select id="adProvider"><option value="none">Not selected yet</option><option value="unity">Unity Ads</option><option value="adsterra">Adsterra</option><option value="adsense">Google AdMob / AdSense (not active)</option><option value="other">Other network</option></select>
+<div id="unityAdsSettings" class="status" style="margin-top:14px">
+ <h3 style="margin:0 0 10px;color:var(--gold)">Unity Ads Settings</h3>
+ <p class="hint">Unity Ads placements and test/live controls. Rewarded is shown when player taps “Watch Ad to Continue”.</p>
+ <div class="row"><div><strong>Rewarded Ads</strong><br><small>Revive only after ad completion.</small></div><label class="switch"><input id="unityRewardedEnabled" type="checkbox"><span class="slider"></span></label></div>
+ <div class="row"><div><strong>Interstitial Ads</strong><br><small>Show on Play Again / Game Over flow.</small></div><label class="switch"><input id="unityInterstitialEnabled" type="checkbox"><span class="slider"></span></label></div>
+ <div class="row"><div><strong>Unity Banner Ads</strong><br><small>Native banner slot below the game.</small></div><label class="switch"><input id="unityBannerEnabled" type="checkbox"><span class="slider"></span></label></div>
+ <label for="unityGameId">Unity Game ID (Android)</label><input id="unityGameId" value="800527052" inputmode="numeric">
+ <label for="unityRewardedPlacement">Rewarded Placement ID</label><input id="unityRewardedPlacement" value="BP_Rewarded_Android">
+ <label for="unityInterstitialPlacement">Interstitial Placement ID</label><input id="unityInterstitialPlacement" value="BP_Interstitial_Android">
+ <label for="unityBannerPlacement">Banner Placement ID</label><input id="unityBannerPlacement" value="BP_Banner_Android">
+ <div class="row"><div><strong>Unity Test Mode</strong><br><small>Keep ON until test ads are verified. Turn OFF only for live ads; restart the app after changing this setting.</small></div><label class="switch"><input id="unityTestMode" type="checkbox" checked><span class="slider"></span></label></div>
+ <label for="unityMaxRevives">Maximum revives per run</label><select id="unityMaxRevives"><option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option></select>
+ <div class="hint">AdMob is kept inactive. Existing Adsterra banner controls remain available above.</div>
+</div>
 <label for="adFormat">Ad format</label><select id="adFormat"><option value="banner">Banner</option><option value="interstitial">Interstitial</option><option value="both">Banner + Interstitial</option><option value="popunder">Popunder</option></select>
 <label for="adCode">Ad code / script (optional)</label><input id="adCode" type="text" placeholder="Add ad network code later">
 <p class="hint">Settings are stored in Firebase Realtime Database. The game must be connected to this same database and have internet access to read them.</p>
@@ -87,6 +101,77 @@ firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(), db=firebase.database(), storage=firebase.storage();
 const $=id=>document.getElementById(id);
 let editingGameKey=null;
+const FIRESTORE_PROJECT_ID="block-blast-control";
+const FIRESTORE_API_KEY="AIzaSyAGNYlTFewQBT6EirjLIZGOdMoM0mbji7c";
+const ADS_DOC_URL="https://firestore.googleapis.com/v1/projects/"+FIRESTORE_PROJECT_ID+"/databases/(default)/documents/content/ads";
+function fromFirestoreValue(v){
+ if(!v||typeof v!=="object")return null;
+ if("stringValue" in v)return v.stringValue;
+ if("booleanValue" in v)return v.booleanValue;
+ if("integerValue" in v)return Number(v.integerValue);
+ if("doubleValue" in v)return Number(v.doubleValue);
+ return null;
+}
+function decodeFirestoreAds(doc){
+ const fields=doc&&doc.fields||{},out={};
+ Object.keys(fields).forEach(k=>out[k]=fromFirestoreValue(fields[k]));
+ return out;
+}
+async function loadUnityAdsSettings(){
+ try{
+  const response=await fetch(ADS_DOC_URL+"?key="+encodeURIComponent(FIRESTORE_API_KEY),{cache:"no-store"});
+  if(response.status===404)return;
+  if(!response.ok)throw new Error("Firestore read HTTP "+response.status);
+  const v=decodeFirestoreAds(await response.json());
+  $("adProvider").value=v.network||"none";
+  $("unityRewardedEnabled").checked=v.revive_enabled===true;
+  $("unityInterstitialEnabled").checked=v.interstitial_enabled===true;
+  $("unityBannerEnabled").checked=v.banner_enabled===true;
+  $("unityGameId").value=v.unity_game_id||"800527052";
+  $("unityRewardedPlacement").value=v.unity_rewarded_placement||"BP_Rewarded_Android";
+  $("unityInterstitialPlacement").value=v.unity_interstitial_placement||"BP_Interstitial_Android";
+  $("unityBannerPlacement").value=v.unity_banner_placement||"BP_Banner_Android";
+  $("unityTestMode").checked=v.unity_test_mode!==false;
+  $("unityMaxRevives").value=String(v.max_revives||3);
+  if(v.banner_html)$("adCode").value=v.banner_html;
+  $("saveStatus").textContent="Ads settings loaded from live game config.";
+ }catch(e){$("saveStatus").textContent="Unity settings load warning: "+e.message;}
+}
+async function saveUnityAdsSettings(user){
+ const network=$("adProvider").value;
+ const values={
+  network,
+  banner_enabled:network==="unity"?$("unityBannerEnabled").checked:(network==="adsterra"&&$("adsEnabled").checked),
+  revive_enabled:network==="unity"&&$("unityRewardedEnabled").checked,
+  interstitial_enabled:network==="unity"&&$("unityInterstitialEnabled").checked,
+  unity_game_id:$("unityGameId").value.trim(),
+  unity_rewarded_placement:$("unityRewardedPlacement").value.trim(),
+  unity_interstitial_placement:$("unityInterstitialPlacement").value.trim(),
+  unity_banner_placement:$("unityBannerPlacement").value.trim(),
+  unity_test_mode:$("unityTestMode").checked,
+  max_revives:Number($("unityMaxRevives").value)||3
+ };
+ if(network==="adsterra")values.banner_html=$("adCode").value.trim();
+ if(network==="unity"&&(!values.unity_game_id||!values.unity_rewarded_placement||!values.unity_interstitial_placement||!values.unity_banner_placement))throw new Error("All Unity IDs are required.");
+ const fields={};
+ Object.entries(values).forEach(([k,v])=>{
+  fields[k]=typeof v==="boolean"?{booleanValue:v}:typeof v==="number"?{integerValue:String(v)}:{stringValue:v};
+ });
+ const params=new URLSearchParams({key:FIRESTORE_API_KEY});
+ Object.keys(fields).forEach(k=>params.append("updateMask.fieldPaths",k));
+ const token=await user.getIdToken(true);
+ const headers={"Content-Type":"application/json","Authorization":"Bearer "+token};
+ let response=await fetch(ADS_DOC_URL+"?"+params.toString(),{
+  method:"PATCH",headers,body:JSON.stringify({fields})
+ });
+ if(response.status===404){
+  const createUrl="https://firestore.googleapis.com/v1/projects/"+FIRESTORE_PROJECT_ID+"/databases/(default)/documents/content?documentId=ads&key="+encodeURIComponent(FIRESTORE_API_KEY);
+  response=await fetch(createUrl,{method:"POST",headers,body:JSON.stringify({fields})});
+ }
+ if(!response.ok)throw new Error("Firestore save HTTP "+response.status+": "+(await response.text()).slice(0,300));
+ return values;
+}
+
 function resetGameForm(){
  editingGameKey=null;$('gameName').value='';$('gameImage').value='';$('gameUrl').value='';$('gameDescription').value='';
  $('saveGameBtn').textContent='Add Game';$('cancelGameEditBtn').classList.add('hidden');
@@ -131,6 +216,8 @@ auth.onAuthStateChanged(async user=>{
   $('adFormat').value=v.format||'banner';
   $('adCode').value=v.code||'';
   $('saveStatus').textContent=snap.exists()?'Current settings loaded.':'No settings saved yet. Ads are OFF by default.';
+  // Firestore is the live game config and must take precedence over the legacy RTDB provider.
+  await loadUnityAdsSettings();
  }catch(e){$('saveStatus').textContent='Could not load settings: '+e.message;}
 });
 $('saveGameBtn').addEventListener('click',async()=>{
@@ -171,10 +258,13 @@ $('uploadZipBtn').addEventListener('click',async()=>{
 });
 $('saveBtn').addEventListener('click',async()=>{
  const user=auth.currentUser;if(!user){$('saveStatus').textContent='Please login first.';return;}
- $('saveBtn').disabled=true;$('saveStatus').textContent='Saving…';
+ $('saveBtn').disabled=true;$('saveStatus').textContent='Saving game ad settings…';
  const settings={enabled:$('adsEnabled').checked,provider:$('adProvider').value,format:$('adFormat').value,code:$('adCode').value.trim(),updatedAt:firebase.database.ServerValue.TIMESTAMP};
- try{await db.ref('ads').set(settings);$('saveStatus').textContent='Saved successfully. Game will read these settings when online.';}
- catch(e){$('saveStatus').textContent='Save failed: '+e.message;}
+ try{
+  await saveUnityAdsSettings(user);
+  await db.ref('ads').set(settings);
+  $('saveStatus').textContent='Saved to live game config and legacy admin settings.';
+ }catch(e){$('saveStatus').textContent='Save failed: '+e.message;}
  finally{$('saveBtn').disabled=false;}
 });
 </script>
