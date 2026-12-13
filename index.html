@@ -202,9 +202,10 @@ async function loadUnityAdsSettings(){
  }catch(e){$("saveStatus").textContent="Unity settings load warning: "+e.message;}
 }
 async function saveUnityAdsSettings(user){
- const network=$("adProvider").value;
+ const network=$("adsEnabled").checked?$("adProvider").value:"none";
  const values={
   network,
+  enabled:$("adsEnabled").checked,
   banner_enabled:network==="unity"?$("unityBannerEnabled").checked:(network==="adsterra"&&$("adsEnabled").checked),
   revive_enabled:network==="unity"&&$("unityRewardedEnabled").checked,
   interstitial_enabled:network==="unity"&&$("unityInterstitialEnabled").checked,
@@ -272,16 +273,13 @@ auth.onAuthStateChanged(async user=>{
  if(!user){$('loginStatus').textContent='Sign in with your admin account.';return;}
  $('saveStatus').textContent='Loading settings…';
  try{
-  const snap=await db.ref('ads').once('value'),v=snap.val()||{};
   await loadGames();
   await loadSocialLinks();
-  $('adsEnabled').checked=v.enabled===true;
-  $('adProvider').value=v.provider||'none';
-  $('adFormat').value=v.format||'banner';
-  $('adCode').value=v.code||'';
-  $('saveStatus').textContent=snap.exists()?'Current settings loaded.':'No settings saved yet. Ads are OFF by default.';
-  // Firestore is the live game config and must take precedence over the legacy RTDB provider.
+  // Ads are read from the same Firestore document consumed by the game.
   await loadUnityAdsSettings();
+  $('adsEnabled').checked=$('adProvider').value!=='none';
+  $('adFormat').value='banner';
+  $('saveStatus').textContent='Ads settings loaded from live game config.';
  }catch(e){$('saveStatus').textContent='Could not load settings: '+e.message;}
 });
 $('saveGameBtn').addEventListener('click',async()=>{
@@ -323,11 +321,10 @@ $('uploadZipBtn').addEventListener('click',async()=>{
 $('saveBtn').addEventListener('click',async()=>{
  const user=auth.currentUser;if(!user){$('saveStatus').textContent='Please login first.';return;}
  $('saveBtn').disabled=true;$('saveStatus').textContent='Saving game ad settings…';
- const settings={enabled:$('adsEnabled').checked,provider:$('adProvider').value,format:$('adFormat').value,code:$('adCode').value.trim(),updatedAt:firebase.database.ServerValue.TIMESTAMP};
  try{
   await saveUnityAdsSettings(user);
-  await db.ref('ads').set(settings);
-  $('saveStatus').textContent='Saved to live game config and legacy admin settings.';
+  $('adProvider').value=$('adsEnabled').checked?$('adProvider').value:'none';
+  $('saveStatus').textContent='Ads settings saved to the live game config.';
  }catch(e){$('saveStatus').textContent='Save failed: '+e.message;}
  finally{$('saveBtn').disabled=false;}
 });
